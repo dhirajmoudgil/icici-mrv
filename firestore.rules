@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: check if the requesting user is an admin
+    function isAdmin() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Helper: check if user is authenticated
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // ── Users collection ───────────────────────────────────────────
+    // Any authenticated user can read their own profile
+    // Only admins can read all users or create/update/delete any user profile
+    match /users/{uid} {
+      allow read: if isAuth() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAuth() && (request.auth.uid == uid || isAdmin());
+    }
+
+    // ── MRV Data (shared document) ─────────────────────────────────
+    // Any authenticated user can read and write data
+    match /mrvData/{docId} {
+      allow read, write: if isAuth();
+    }
+
+    // ── Formula constants ──────────────────────────────────────────
+    // All authenticated users can READ formulas (needed for calculator)
+    // Only ADMIN can WRITE/update formulas
+    match /formulas/{docId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+  }
+}
